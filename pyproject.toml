@@ -11,6 +11,9 @@ packages = [
     {include = "pdftext"}
 ]
 
+[tool.poetry.urls]
+Community = "https://www.datalab.to/community?utm_source=pypi-pdftext&utm_medium=project-urls"
+
 [tool.poetry.dependencies]
 python = "^3.10"
 pypdfium2 = "=5.10.1"
