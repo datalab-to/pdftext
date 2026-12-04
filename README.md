@@ -6,7 +6,7 @@ PDFText is maintained by [Datalab](https://www.datalab.to/?utm_source=gh-pdftext
 
 ## Community
 
-[Discord](https://discord.gg//KuZwXNGnfH) is where we discuss future development.
+Join the [Datalab Slack community](https://www.datalab.to/community?utm_source=gh-pdftext&utm_medium=readme) to ask questions, share what you're building and hear about new releases. Report bugs and request features in [GitHub issues](https://github.com/datalab-to/pdftext/issues).
 
 # Installation
 
