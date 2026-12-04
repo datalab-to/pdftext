@@ -1,8 +1,5 @@
 # Changelog
 
-Releases before October 2026 are summarized in one line each. Their full notes are on the
-[GitHub releases page](https://github.com/datalab-to/pdftext/releases).
-
 ## 0.7.1 - 2026-07-08
 
 - Upgrades to pypdfium2 5.10.1.
