@@ -17,7 +17,7 @@ env:
   PYTHONIOENCODING: "utf-8"
 
 jobs:
-  build:
+  cli:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
