@@ -1,6 +1,16 @@
 name: Script test
 
-on: [push]
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scripts-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 env:
   TORCH_DEVICE: "cpu"
@@ -14,6 +24,8 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v3
+        with:
+          persist-credentials: false
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v4
