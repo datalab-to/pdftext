@@ -1,0 +1,21 @@
+# Dependabot version updates, the same in every public Datalab repo. The reference copy is
+# datalab-to/.github's .github/dependabot.yml; GitHub has no org-wide Dependabot config, so each
+# repo keeps its own copy.
+#
+# GitHub Actions, weekly, in one grouped pull request. That covers third-party actions and the
+# pins on datalab-to/.github's shared workflows (release, changelog check, labels, issue bots).
+# Nothing changes until someone merges the pull request.
+#
+# cooldown: a new release must be 7 days old before Dependabot proposes it, so a compromised
+# release is likely caught and pulled before it reaches us. Security updates aren't delayed.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]
