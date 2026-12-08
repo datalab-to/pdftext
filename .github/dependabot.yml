@@ -2,20 +2,44 @@
 # datalab-to/.github's .github/dependabot.yml; GitHub has no org-wide Dependabot config, so each
 # repo keeps its own copy.
 #
-# GitHub Actions, weekly, in one grouped pull request. That covers third-party actions and the
-# pins on datalab-to/.github's shared workflows (release, changelog check, labels, issue bots).
-# Nothing changes until someone merges the pull request.
+# Monthly, one grouped pull request per ecosystem. Nothing changes until someone merges it.
+# Security updates follow neither the schedule nor the cooldown, as long as Dependabot security
+# updates are on in the repo's settings.
 #
-# cooldown: a new release must be 7 days old before Dependabot proposes it, so a compromised
-# release is likely caught and pulled before it reaches us. Security updates aren't delayed.
+# cooldown: a new release must be 7 days old (30 for a new major Python version) before Dependabot
+# proposes it, so a compromised or broken release is likely caught and pulled first.
 version: 2
 updates:
+  # GitHub Actions: third-party actions and the pins on datalab-to/.github's shared workflows
+  # (release, changelog check, labels, issue bots). Actions are pinned to commit SHAs, so every
+  # release is an update; monthly keeps that to one pull request a month.
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 7
     groups:
       github-actions:
         patterns: ["*"]
+
+  # Python dependencies. pdftext uses Poetry (poetry.lock), which the pip ecosystem covers.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+    # This is a library: users install from pyproject.toml's ranges, so never raise a minimum
+    # version. A new version inside the range only updates the lockfile; a new major outside it
+    # widens the range to allow both.
+    versioning-strategy: widen
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+    # Minor and patch updates share one pull request; each major version gets its own.
+    groups:
+      python:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      # Exact pin; text extraction depends on it. Upgrade it on purpose and test.
+      - dependency-name: pypdfium2
