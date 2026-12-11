@@ -1,0 +1,55 @@
+# Dependabot version updates, the same in every public Datalab repo. The reference copy is
+# datalab-to/.github's .github/dependabot.yml; GitHub has no org-wide Dependabot config, so each
+# repo keeps its own copy.
+#
+# Monthly, one grouped pull request per ecosystem. Nothing changes until someone merges it.
+# Security updates follow neither the schedule nor the cooldown, as long as Dependabot security
+# updates are on in the repo's settings.
+#
+# commit-message: titles pull requests as Conventional Commits, `ci(deps): ...` for Actions and
+# `build(deps): ...` for Python, so they pass the PR title check (datalab-to/.github's pr-title.yml).
+#
+# cooldown: a new release must be 7 days old (30 for a new major Python version) before Dependabot
+# proposes it, so a compromised or broken release is likely caught and pulled first.
+version: 2
+updates:
+  # GitHub Actions: third-party actions and the pins on datalab-to/.github's shared workflows
+  # (release, changelog check, labels, issue bots). Actions are pinned to commit SHAs, so every
+  # release is an update; monthly keeps that to one pull request a month.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
+      include: scope
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  # Python dependencies. pdftext uses Poetry (poetry.lock), which the pip ecosystem covers.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+    # This is a library: users install from pyproject.toml's ranges, so don't raise a minimum
+    # version for a release the range already allows; that only updates the lockfile. A new major
+    # outside the range changes the requirement, in its own pull request. (widen isn't accepted
+    # for pip.)
+    versioning-strategy: increase-if-necessary
+    commit-message:
+      prefix: build
+      include: scope
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+    # Minor and patch updates share one pull request; each major version gets its own.
+    groups:
+      python:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      # Exact pin; text extraction depends on it. Upgrade it on purpose and test.
+      - dependency-name: pypdfium2
