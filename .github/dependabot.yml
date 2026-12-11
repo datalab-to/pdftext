@@ -6,6 +6,9 @@
 # Security updates follow neither the schedule nor the cooldown, as long as Dependabot security
 # updates are on in the repo's settings.
 #
+# commit-message: titles pull requests as Conventional Commits, `ci(deps): ...` for Actions and
+# `build(deps): ...` for Python, so they pass the PR title check (datalab-to/.github's pr-title.yml).
+#
 # cooldown: a new release must be 7 days old (30 for a new major Python version) before Dependabot
 # proposes it, so a compromised or broken release is likely caught and pulled first.
 version: 2
@@ -17,6 +20,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    commit-message:
+      prefix: ci
+      include: scope
     cooldown:
       default-days: 7
     groups:
@@ -33,6 +39,9 @@ updates:
     # outside the range changes the requirement, in its own pull request. (widen isn't accepted
     # for pip.)
     versioning-strategy: increase-if-necessary
+    commit-message:
+      prefix: build
+      include: scope
     cooldown:
       default-days: 7
       semver-major-days: 30
