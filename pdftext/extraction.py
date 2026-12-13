@@ -12,7 +12,7 @@ import pypdfium2.raw as pdfium_c
 
 from pdftext.pdf.links import add_links_and_refs
 from pdftext.pdf.pages import get_pages
-from pdftext.postprocessing import handle_hyphens, merge_text, postprocess_text, sort_blocks
+from pdftext.postprocessing import handle_hyphens, merge_text, postprocess_text, sort_page_blocks
 from pdftext.schema import Pages, PdfPasswordError, TableInputs, Tables
 from pdftext.settings import settings
 from pdftext.tables import table_cell_text
@@ -156,6 +156,8 @@ def dictionary_output(
 
     for page in pages:
         page_width, page_height = page["width"], page["height"]
+        if sort:
+            page["blocks"] = sort_page_blocks(page)
         for block in page["blocks"]:
             for k in list(block.keys()):
                 if k not in ["lines", "bbox"]:
@@ -168,9 +170,6 @@ def dictionary_output(
                 line["bbox"] = line["bbox"].bbox
                 for span in line["spans"]:
                     _process_span(span, page_width, page_height, keep_chars)
-
-        if sort:
-            page["blocks"] = sort_blocks(page["blocks"])
 
         if page["rotation"] == 90 or page["rotation"] == 270:
             page["width"], page["height"] = page["height"], page["width"]

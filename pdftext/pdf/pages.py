@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import statistics
+from contextlib import closing
 from typing import List
 import unicodedata
 
@@ -376,7 +377,24 @@ def get_pages(
             except pdfium.PdfiumError:
                 pass
 
-            chars = deduplicate_chars(get_chars(textpage, page_bbox, page_rotation, quote_loosebox))
+            chars = get_chars(textpage, page_bbox, page_rotation, quote_loosebox)
+            native_horizontal = page_rotation == 90 and chars.text.strip() and all(
+                angle == 0 for char, angle in zip(chars.text, chars.rotations)
+                if not char.isspace()
+            )
+            if native_horizontal:
+                # PDFium reverses native horizontal lines for a clockwise
+                # metadata rotation. Load the native order, retaining the
+                # original rotation for the returned display-space boxes.
+                textpage.close()
+                textpage = None
+                page.set_rotation(0)
+                try:
+                    with closing(page.get_textpage()) as native_textpage:
+                        chars = get_chars(native_textpage, page_bbox, page_rotation, quote_loosebox)
+                finally:
+                    page.set_rotation(page_rotation)
+            chars = deduplicate_chars(chars)
             spans = get_spans(chars, superscript_height_threshold=superscript_height_threshold, line_distance_threshold=line_distance_threshold, need_chars=need_chars)
             lines = get_lines(spans)
             assign_scripts(lines, height_threshold=superscript_height_threshold, line_distance_threshold=line_distance_threshold)
