@@ -8,15 +8,15 @@ PDFText is maintained by [Datalab](https://www.datalab.to/?utm_source=gh-pdftext
 
 Join the [Datalab Slack community](https://www.datalab.to/community?utm_source=gh-pdftext&utm_medium=readme) to ask questions, share what you're building and hear about new releases. Report bugs and request features in [GitHub issues](https://github.com/datalab-to/pdftext/issues).
 
-# Installation
+## Installation
 
 You'll need python 3.10+ first.  Then run `pip install pdftext`.
 
-# Usage
+## Usage
 
 - Inspect the settings in `pdftext/settings.py`.  You can override any settings with environment variables.
 
-## Plain text
+### Plain text
 
 This command will write out a text file with the extracted plain text.
 
@@ -33,7 +33,7 @@ pdftext PDF_PATH --out_path output.txt
 - `--flatten_pdf` merges form fields into the PDF
 - `--password` password for encrypted PDFs
 
-## JSON
+### JSON
 
 This command outputs structured blocks and lines with font and other information.
 
@@ -74,7 +74,7 @@ The output will be a json list, with each item in the list corresponding to a si
 
 If the pdf is rotated, the bboxes will be relative to the rotated page (they're rotated after being extracted).
 
-# Programmatic usage
+## Programmatic usage
 
 Extract plain text:
 
@@ -112,7 +112,7 @@ Encrypted PDFs can be opened by passing `password=` to any of the functions abov
 
 If you want more customization, check out the `pdftext.extraction._get_pages` function for a starting point to dig deeper.  pdftext is a pretty thin wrapper around [pypdfium2](https://pypdfium2.readthedocs.io/en/stable/), so you might want to look at the documentation for that as well.
 
-# Language support
+## Language support
 
 pdftext extracts whatever character ordering and Unicode mapping the PDF (via pdfium) provides:
 
@@ -120,7 +120,7 @@ pdftext extracts whatever character ordering and Unicode mapping the PDF (via pd
 - Right-to-left scripts (Arabic, Hebrew) are returned in the order pdfium reports them — usually visual order, i.e. reversed relative to logical reading order.  pdfium does not perform bidi reordering (PyMuPDF does, which is the main extraction-quality difference between the two for RTL documents).
 - Complex-script fidelity (e.g. Indic conjuncts) and emoji depend entirely on the PDF's ToUnicode map; a broken map produces the same garbled output in any extractor.
 
-# Concurrency
+## Concurrency
 
 pdfium is **not thread-safe** — do not call pdftext from multiple threads at once, even on different files; extractions will fail or corrupt each other.  For parallelism, use the built-in `workers=` option (process-based) or your own process pool.
 
@@ -130,7 +130,7 @@ Notes on `workers=`:
 - On macOS and Windows (spawn start method), scripts that call pdftext with `workers=` must be wrapped in an `if __name__ == "__main__":` guard, per the standard `multiprocessing` rules.
 - File-like inputs can't be sent to workers; they run serially.  Pass a path for parallel extraction.
 
-# Benchmarks
+## Benchmarks
 
 I benchmarked extraction speed and accuracy of [pymupdf](https://pymupdf.readthedocs.io/en/latest/), [pdfplumber](https://github.com/jsvine/pdfplumber), and pdftext.  I chose pymupdf because it extracts blocks and lines.  Pdfplumber extracts words and bboxes.  I did not benchmark pypdf, even though it is a great library, because it doesn't provide individual character/line/block and bbox information.
 
@@ -146,7 +146,7 @@ pdftext is approximately 1.5-2x slower than using pypdfium2 alone (if you were t
 
 There are additional benchmarks for pypdfium2 and other tools [here](https://github.com/py-pdf/benchmarks).
 
-## Methodology
+### Methodology
 
 I used a benchmark set of 200 pdfs extracted from [common crawl](https://huggingface.co/datasets/pixparse/pdfa-eng-wds), then processed by a team at HuggingFace.
 
@@ -154,7 +154,7 @@ For each library, I used a detailed extraction method, to pull out font informat
 
 For the alignment score, I extracted the text, then used the rapidfuzz library to find the alignment percentage.  I used the text extracted by pymupdf as the pseudo-ground truth.
 
-## Running benchmarks
+### Running benchmarks
 
 You can run the benchmarks yourself.  To do so, you have to first install pdftext manually.  The install assumes you have poetry and Python 3.9+ installed.
 
@@ -172,11 +172,11 @@ The benchmark script has a few options:
 - `--pdftext_only` skip running pdfplumber, which can be slow.
 - `--pdftext_workers` number of parallel workers for pdftext.
 
-# How it works
+## How it works
 
 PDFText is a very light wrapper around pypdfium2.  It first uses pypdfium2 to extract characters in order, along with font and other information.  Then it uses heuristic rules to group characters into spans, lines, and blocks.  It does some simple postprocessing to clean up the text.
 
-# Credits
+## Credits
 
 This is built on some amazing open source work, including:
 
