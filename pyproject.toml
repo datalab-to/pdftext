@@ -24,7 +24,7 @@ click = "^8.1.8"
 numpy = ">=1.24"
 [tool.poetry.group.dev.dependencies]
 pymupdf = "^1.24.2"
-datasets = "^2.19.0"
+datasets = "^5.0.1"
 pdfplumber = "^0.11.0"
 pillow = "^10.3.0"
 rapidfuzz = "^3.8.1"
