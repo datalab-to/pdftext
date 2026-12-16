@@ -82,6 +82,67 @@ def test_rotated_page(rotated_pdf_path):
     assert "Subspace" in text
 
 
+@pytest.mark.parametrize("rotation,sort", [(0, False), (90, False), (90, True), (180, False), (270, False)])
+def test_metadata_rotation_preserves_native_text_order(rotation, sort):
+    import fitz
+
+    lines = ["Top line", "Middle line", "Bottom line"]
+    with fitz.open() as source:
+        page = source.new_page()
+        for y, text in zip((72, 132, 192), lines):
+            page.insert_text((72, y), text)
+        page.set_rotation(rotation)
+        pdf = source.tobytes()
+
+    assert plain_text_output(pdf, sort=sort).split() == " ".join(lines).split()
+    [page] = dictionary_output(pdf, sort=sort)
+    assert page["rotation"] == rotation
+    actual = [
+        "".join(span["text"] for span in line["spans"]).strip()
+        for block in page["blocks"]
+        for line in block["lines"]
+    ]
+    assert [line for line in actual if line] == lines
+    if rotation == 90:
+        # Original display-space boxes still follow the clockwise page rotation.
+        assert page["blocks"][0]["bbox"][0] > page["blocks"][-1]["bbox"][0]
+
+
+@pytest.mark.parametrize("sort", [False, True])
+def test_metadata_rotation_preserves_display_upright_text(sort):
+    import fitz
+
+    lines = ["Top line", "Middle line", "Bottom line"]
+    with fitz.open() as source:
+        page = source.new_page()
+        for x, text in zip((72, 132, 192), lines):
+            page.insert_text((x, 300), text, rotate=90)
+        page.set_rotation(90)
+        pdf = source.tobytes()
+
+    assert plain_text_output(pdf, sort=sort).split() == " ".join(lines).split()
+
+
+def test_metadata_rotation_keeps_link_on_native_text_line():
+    import fitz
+
+    url = "https://example.invalid/fixture"
+    with fitz.open() as source:
+        page = source.new_page()
+        page.insert_text((72, 72), "First line")
+        page.insert_text((72, 132), "Linked line")
+        page.insert_text((72, 192), "Last line")
+        page.insert_link({"kind": fitz.LINK_URI, "from": fitz.Rect(62, 110, 155, 140), "uri": url})
+        page.set_rotation(90)
+        pdf = source.tobytes()
+
+    [page] = dictionary_output(pdf, sort=True, keep_chars=True)
+    spans = [span for block in page["blocks"] for line in block["lines"] for span in line["spans"]]
+    linked_spans = [span for span in spans if span["url"]]
+    assert [(span["text"], span["url"]) for span in linked_spans] == [("Linked line", url)]
+    assert spans[0]["bbox"][0] > linked_spans[0]["bbox"][0]
+
+
 def test_empty_page(empty_pdf_path):
     pages: Pages = dictionary_output(empty_pdf_path)
     assert len(pages) == 1

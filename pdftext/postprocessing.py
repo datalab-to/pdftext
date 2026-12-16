@@ -1,4 +1,5 @@
 import unicodedata
+from operator import itemgetter
 from typing import List
 
 from pdftext.pdf.utils import LINE_BREAKS, SPACES, TABS, WHITESPACE_CHARS
@@ -100,29 +101,41 @@ def replace_ligatures(text: str) -> str:
     return text
 
 
-def sort_blocks(blocks: List, tolerance=1.25) -> List:
-    # Sort blocks into best guess reading order
+def sort_blocks(blocks: List, tolerance=1.25, bbox_key=itemgetter("bbox")) -> List:
+    # Sort blocks into best guess reading order.
     vertical_groups = {}
     for block in blocks:
-        group_key = round(block["bbox"][1] / tolerance) * tolerance
-        if group_key not in vertical_groups:
-            vertical_groups[group_key] = []
-        vertical_groups[group_key].append(block)
+        x, y = bbox_key(block)[:2]
+        group_key = round(y / tolerance) * tolerance
+        vertical_groups.setdefault(group_key, []).append((x, block))
 
-    # Sort each group horizontally and flatten the groups into a single list
     sorted_page_blocks = []
     for _, group in sorted(vertical_groups.items()):
-        # Handle both Bbox object and raw list cases for x coordinate
-        sorted_group = sorted(group, key=lambda x: x["bbox"][0])
-        sorted_page_blocks.extend(sorted_group)
+        sorted_page_blocks.extend(block for _, block in sorted(group, key=itemgetter(0)))
 
     return sorted_page_blocks
+
+
+def sort_page_blocks(page: Page) -> List:
+    blocks = page["blocks"]
+    spans = (
+        span for block in blocks for line in block["lines"]
+        for span in line["spans"] if span["text"].strip()
+    )
+    if page["rotation"] == 90 and all(span["rotation"] == 0 for span in spans):
+        # Invert the clockwise display rotation for ordering only:
+        # native left = display top, native top = page height - display right.
+        def native_top_left(block):
+            return block["bbox"][1], page["height"] - block["bbox"][2]
+
+        return sort_blocks(blocks, bbox_key=native_top_left)
+    return sort_blocks(blocks)
 
 
 def merge_text(page: Page, sort=False, hyphens=False) -> str:
     text = ""
     if sort:
-        page["blocks"] = sort_blocks(page["blocks"])
+        page["blocks"] = sort_page_blocks(page)
 
     for block in page["blocks"]:
         block_text = ""
