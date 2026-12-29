@@ -64,6 +64,10 @@ The output will be a json list, with each item in the list corresponding to a si
       - `text` - the text in the span, encoded in utf-8
       - `rotation` - how much the span is rotated, in radians (from pdfium's character angle)
       - `bbox` - the span bbox, in `[x1, y1, x2, y2]` format
+        When grouping characters into spans, pdftext uses the non-whitespace
+        characters for the bounds. A whitespace-only span keeps its own bounds.
+        With `keep_chars=True`, individual spaces retain their original PDFium
+        boxes, which can extend outside the span.
       - `char_start_idx` - the start index of the first span character in the pdf
       - `char_end_idx` - the end index of the last span character in the pdf
       - `font` this is font info straight from the pdf, see [this pdfium code](https://pdfium.googlesource.com/pdfium/+/refs/heads/main/public/fpdf_text.h)

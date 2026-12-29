@@ -144,10 +144,15 @@ def get_spans(chars: PageChars, superscript_height_threshold: float = 0.8, line_
     # First pass: find span boundaries, accumulating the span bbox as floats
     span_bounds = []
     start = 0
+    # PDFium can give a space a loose box many times taller than the line.
+    # Keep whitespace geometry only until the first visible character.
+    # Individual char boxes and offsets stay unchanged in the second pass.
+    has_glyph = not text[0].isspace()
     bx0, by0, bx1, by1 = x0[0], y0[0], x1[0], y1[0]
     for j in range(1, n):
         prev_code = codes[j - 1]
         height = by1 - by0
+        is_space = text[j].isspace()
         if (
             # we break on any change in font info (interned per page) or rotation
             font_ids[j] != font_ids[start]
@@ -157,13 +162,20 @@ def get_spans(chars: PageChars, superscript_height_threshold: float = 0.8, line_
             # character is likely a superscript: top above the span, bottom not
             # full span height, and to the right of the span
             or (
-                y0[j] < by0 - height * line_distance_threshold
+                has_glyph and not is_space
+                and y0[j] < by0 - height * line_distance_threshold
                 and y1[j] < height * superscript_height_threshold + by0
                 and x0[j] > bx1
             )
         ):
             span_bounds.append((start, j, [bx0, by0, bx1, by1]))
             start = j
+            has_glyph = not is_space
+            bx0, by0, bx1, by1 = x0[j], y0[j], x1[j], y1[j]
+        elif has_glyph and is_space:
+            continue
+        elif not has_glyph and not is_space:
+            has_glyph = True
             bx0, by0, bx1, by1 = x0[j], y0[j], x1[j], y1[j]
         else:
             if x0[j] < bx0:
