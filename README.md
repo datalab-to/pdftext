@@ -112,6 +112,18 @@ Encrypted PDFs can be opened by passing `password=` to any of the functions abov
 
 If you want more customization, check out the `pdftext.extraction._get_pages` function for a starting point to dig deeper.  pdftext is a pretty thin wrapper around [pypdfium2](https://pypdfium2.readthedocs.io/en/stable/), so you might want to look at the documentation for that as well.
 
+### Word boxes
+
+Spans group text by formatting, so one span can contain several words and a single word can cross spans. Use `dictionary_output(path, keep_chars=True)` to get characters and their bounding boxes.
+
+The [word box example](examples/words.py) groups characters across spans on each line and yields `(x0, y0, x1, y1, text, block_no, line_no, word_no)` for each word. The indices start at zero. Run it from a checkout with pdftext installed:
+
+```shell
+python examples/words.py document.pdf
+```
+
+The example splits on whitespace and line boundaries, keeps attached punctuation and skips the boxes of spaces. Scripts without spaces between words need language-specific segmentation.
+
 ## Language support
 
 pdftext extracts whatever character ordering and Unicode mapping the PDF (via pdfium) provides:
