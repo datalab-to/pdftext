@@ -42,7 +42,8 @@ def _empty_page_chars(fonts) -> PageChars:
     )
 
 
-def get_chars(textpage: pdfium.PdfTextPage, page_bbox: list[float], page_rotation: int, quote_loosebox=True) -> PageChars:
+def get_chars(textpage: pdfium.PdfTextPage, page_bbox: list[float], page_rotation: int,
+              quote_loosebox=True, scaled_font_sizes=False) -> PageChars:
     n = textpage.count_chars()
 
     x_start, y_start, x_end, y_end = page_bbox
@@ -57,6 +58,8 @@ def get_chars(textpage: pdfium.PdfTextPage, page_bbox: list[float], page_rotatio
     get_loose_charbox = pdfium_c.FPDFText_GetLooseCharBox
     get_tight_charbox = pdfium_c.FPDFText_GetCharBox
     get_fontsize = pdfium_c.FPDFText_GetFontSize
+    get_matrix = pdfium_c.FPDFText_GetMatrix
+    matrix = pdfium_c.FS_MATRIX() if scaled_font_sizes else None
     get_fontweight = pdfium_c.FPDFText_GetFontWeight
     loose_rect = pdfium_c.FS_RECTF()
     tight_l, tight_b, tight_r, tight_t = c_double(), c_double(), c_double(), c_double()
@@ -95,6 +98,18 @@ def get_chars(textpage: pdfium.PdfTextPage, page_bbox: list[float], page_rotatio
 
         fontname, fontflag = get_fontname(textpage_raw, i, font_buffer, font_flags)
         fontsize = get_fontsize(textpage_raw, i)
+        if matrix is not None:
+            if i and code in (10, 13, 32) and pdfium_c.FPDFText_IsGenerated(textpage_raw, i) == 1:
+                # PDFium gives synthetic spaces an identity matrix, which
+                # would split a uniformly scaled span at every word.
+                fontsize = fonts[font_ids[-1]]["size"]
+            elif get_matrix(textpage_raw, i, matrix):
+                # A PDF can set the font to 1 pt and scale it with Tm or cm.
+                # The square root of the area scale gives one representative
+                # size, independent of rotation, shear and reflection.
+                scale = math.sqrt(abs(matrix.a * matrix.d - matrix.b * matrix.c))
+                if scale > 0 and math.isfinite(scale):
+                    fontsize *= scale
         fontweight = get_fontweight(textpage_raw, i)
 
         font_key = (fontname, fontflag, fontsize, fontweight)

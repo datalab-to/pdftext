@@ -92,6 +92,18 @@ from pdftext.extraction import dictionary_output
 text = dictionary_output(PDF_PATH, sort=False, page_range=[1,2,3], keep_chars=False) # Optional arguments explained above
 ```
 
+To compare font sizes across headings and body text, you can include the scale of each character's text and page transformations:
+
+```python
+from pdftext.extraction import dictionary_output
+
+pages = dictionary_output(PDF_PATH, scaled_font_sizes=True)
+```
+
+By default, `font["size"]` is the size reported by PDFium. A PDF can specify a size of 1 and draw the text at 12 times that scale. With `scaled_font_sizes=True`, the size in spans and retained characters is 12 in that case. An unscaled size of 1 stays 1.
+
+The estimate uses the square root of the absolute determinant of the character matrix. This gives a single size for non-uniform scaling. It can change where spans split. If the matrix is missing or degenerate, the original size is kept.
+
 Extract text from table cells:
 
 ```python

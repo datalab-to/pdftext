@@ -352,6 +352,7 @@ def get_pages(
     superscript_height_threshold: float = 0.7,
     line_distance_threshold: float = 0.1,
     need_chars: bool = True,
+    scaled_font_sizes: bool = False,
 ) -> Pages:
     pages: Pages = []
 
@@ -376,7 +377,8 @@ def get_pages(
             except pdfium.PdfiumError:
                 pass
 
-            chars = deduplicate_chars(get_chars(textpage, page_bbox, page_rotation, quote_loosebox))
+            chars = get_chars(textpage, page_bbox, page_rotation, quote_loosebox, scaled_font_sizes)
+            chars = deduplicate_chars(chars)
             spans = get_spans(chars, superscript_height_threshold=superscript_height_threshold, line_distance_threshold=line_distance_threshold, need_chars=need_chars)
             lines = get_lines(spans)
             assign_scripts(lines, height_threshold=superscript_height_threshold, line_distance_threshold=line_distance_threshold)
