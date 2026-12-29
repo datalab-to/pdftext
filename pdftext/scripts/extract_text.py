@@ -35,7 +35,7 @@ def parse_range_str(range_str: str) -> List[int]:
 @click.option("--json", is_flag=True, help="Output json instead of plain text", default=False)
 @click.option("--sort", is_flag=True, help="Attempt to sort the text by reading order", default=False)
 @click.option("--keep_hyphens", is_flag=True, help="Keep hyphens in words", default=False)
-@click.option("--page_range", type=str, help="Page numbers or ranges to extract, comma separated like 1,2-4,10", default=None)
+@click.option("--page_range", type=str, help="Zero-based page numbers or inclusive ranges, e.g. 0,2-3 for the first, third and fourth pages.", default=None)
 @click.option("--flatten_pdf", is_flag=True, help="Flatten form fields and annotations into page contents", default=False)
 @click.option("--keep_chars", is_flag=True, help="Keep character level information", default=False)
 @click.option("--workers", type=int, help="Number of workers to use for parallel processing", default=None)
