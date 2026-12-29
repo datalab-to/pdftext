@@ -28,7 +28,7 @@ pdftext PDF_PATH --out_path output.txt
 - `--out_path` path to the output txt file.  If not specified, will write to stdout.
 - `--sort` will attempt to sort in reading order if specified.
 - `--keep_hyphens` will keep hyphens in the output (they will be stripped and words joined otherwise)
-- `--page_range` will specify pages (comma separated) to extract.  Like `0,5-10,12`.
+- `--page_range` selects [zero-based pages and inclusive ranges](#selecting-pages), e.g. `0,2-3`.
 - `--workers` specifies the number of parallel workers to use
 - `--flatten_pdf` merges form fields into the PDF
 - `--password` password for encrypted PDFs
@@ -45,7 +45,7 @@ pdftext PDF_PATH --out_path output.txt --json
 - `--out_path` path to the output txt file.  If not specified, will write to stdout.
 - `--json` specifies json output
 - `--sort` will attempt to sort in reading order if specified.
-- `--page_range` will specify pages (comma separated) to extract.  Like `0,5-10,12`.
+- `--page_range` selects [zero-based pages and inclusive ranges](#selecting-pages), e.g. `0,2-3`.
 - `--keep_chars` will keep individual characters in the json output
 - `--workers` specifies the number of parallel workers to use
 - `--flatten_pdf` merges form fields into the PDF
@@ -73,6 +73,31 @@ The output will be a json list, with each item in the list corresponding to a si
         - `flags` - font flags, in the format of the `PDF spec 1.7 Section 5.7.1 Font Descriptor Flags`
 
 If the pdf is rotated, the bboxes will be relative to the rotated page (they're rotated after being extracted).
+
+### Selecting pages
+
+Omit `--page_range` to extract all pages. Page numbers start at 0, so
+`pdftext invoice.pdf --page_range 0,2-3` extracts the first, third and fourth pages.
+Both ends of a range are included. The CLI removes duplicates and returns the pages
+in document order. In Python, pass the individual indices as `page_range=[0, 2, 3]`.
+
+Neither interface accepts negative indices. To count from the end of a variable-length
+invoice, subtract the desired position from the page count. For example, to extract the
+second-to-last page, use the following code. Set `from_end = 1` for the last page.
+
+```python
+import pypdfium2 as pdfium
+from pdftext.extraction import plain_text_output
+
+path = "invoice.pdf"
+from_end = 2
+with pdfium.PdfDocument(path) as pdf:
+    if not 1 <= from_end <= len(pdf):
+        raise ValueError("Requested page is outside the document")
+    page = len(pdf) - from_end
+
+text = plain_text_output(path, page_range=[page])
+```
 
 ## Programmatic usage
 

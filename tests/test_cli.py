@@ -52,6 +52,12 @@ def test_cli_page_range(pdf_path):
     assert result.exit_code == 0
 
 
+def test_cli_page_range_inclusive_and_deduplicated(pdf_path):
+    result = CliRunner().invoke(extract_text_cli, [pdf_path, "--json", "--page_range", "2-3,0,2"])
+    assert result.exit_code == 0
+    assert [page["page"] for page in json.loads(result.output)] == [0, 2, 3]
+
+
 def test_cli_page_range_out_of_bounds(pdf_path, pdf_doc):
     doc_len = len(pdf_doc)
     result = CliRunner().invoke(extract_text_cli, [pdf_path, "--page_range", str(doc_len)])
