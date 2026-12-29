@@ -1,5 +1,6 @@
 import math
-from ctypes import c_double, c_int, create_string_buffer
+import unicodedata
+from ctypes import c_double, c_float, c_int, c_ubyte, c_ulong, c_void_p, cast, create_string_buffer
 from typing import Dict, List
 
 import numpy as np
@@ -28,6 +29,18 @@ class PageChars:
 
     def __len__(self):
         return len(self.codes)
+
+    def select(self, keep) -> "PageChars":
+        codes = self.codes[keep]
+        return PageChars(
+            "".join(map(chr, codes.tolist())),
+            codes,
+            self.rotations[keep],
+            self.boxes[keep],
+            self.font_ids[keep],
+            self.fonts,
+            self.char_indices[keep],
+        )
 
 
 def _empty_page_chars(fonts) -> PageChars:
@@ -165,6 +178,101 @@ def get_chars(textpage: pdfium.PdfTextPage, page_bbox: list[float], page_rotatio
     )
 
 
+def _actual_text_mark(obj):
+    for i in range(pdfium_c.FPDFPageObj_CountMarks(obj)):
+        mark = pdfium_c.FPDFPageObj_GetMark(obj, i)
+        if mark and pdfium_c.FPDFPageObjMark_GetParamValueType(mark, b"ActualText") == pdfium_c.FPDF_OBJECT_STRING:
+            return mark
+    return None
+
+
+def _cluster_reaches_next(cluster, following, next_char, font_size):
+    mark = _actual_text_mark(cluster[0])
+    if mark is None:
+        return False
+    if pdfium_c.FPDFPageObj_GetMarkedContentID(cluster[0]) != pdfium_c.FPDFPageObj_GetMarkedContentID(following):
+        return False
+
+    # A leading space inside the next ActualText can also be marked as
+    # generated. Require a matching UTF-16BE prefix, skipping uncertain runs.
+    following_mark = _actual_text_mark(following)
+    if following_mark:
+        data, size = (c_ubyte * 64)(), c_ulong()
+        if not pdfium_c.FPDFPageObjMark_GetParamBlobValue(following_mark, b"ActualText", data, len(data), size):
+            return False
+        if size.value > len(data) or bytes(data[:4]) != b"\xfe\xff" + next_char.encode("utf-16-be"):
+            return False
+
+    left, bottom, right, top = c_float(), c_float(), c_float(), c_float()
+    x1 = -math.inf
+    # Compare mark identity, not the text: adjacent clusters can repeat.
+    mark_id = cast(mark, c_void_p).value
+    if cast(following_mark, c_void_p).value == mark_id:
+        return False
+    for obj in cluster:
+        # Even a separately painted space can appear as generated in PDFium.
+        if not obj or pdfium_c.FPDFPageObj_GetType(obj) != pdfium_c.FPDF_PAGEOBJ_TEXT:
+            return False
+        if cast(_actual_text_mark(obj), c_void_p).value != mark_id:
+            return False
+        if not pdfium_c.FPDFPageObj_GetBounds(obj, left, bottom, right, top):
+            return False
+        x1 = max(x1, right.value)
+
+    if not pdfium_c.FPDFPageObj_GetBounds(following, left, bottom, right, top):
+        return False
+    # Keep word gaps expressed by positioning alone. Allow a small side
+    # bearing (up to a thin space) between the ink of contiguous glyphs.
+    return left.value - x1 <= font_size / 6
+
+
+def remove_indic_cluster_spaces(textpage: pdfium.PdfTextPage, chars: PageChars) -> PageChars:
+    """PDFium assigns a split ActualText cluster to its first glyph object.
+    It can then invent a space over the remaining glyphs of that cluster."""
+    if len(chars) < 3 or chars.text.isascii():
+        return chars
+    codes = chars.codes
+    # Same Indic block (Devanagari through Sinhala). Avoid a page object
+    # walk altogether for pages without a candidate space.
+    candidates = np.flatnonzero(
+        (codes[1:-1] == 32)
+        & (codes[:-2] >= 0x0900) & (codes[:-2] < 0x0E00)
+        & ((codes[:-2] >> 7) == (codes[2:] >> 7))
+    ) + 1
+    if not len(candidates):
+        return chars
+
+    page = textpage.page.raw
+    objects = [pdfium_c.FPDFPage_GetObject(page, i) for i in range(pdfium_c.FPDFPage_CountObjects(page))]
+    positions = {cast(obj, c_void_p).value: i for i, obj in enumerate(objects) if obj}
+    keep = np.ones(len(chars), dtype=bool)
+    for i in candidates:
+        if any(unicodedata.category(chars.text[j])[0] not in "LM" for j in (i - 1, i + 1)):
+            continue
+        before, space, after = map(int, chars.char_indices[i - 1:i + 2])
+        if pdfium_c.FPDFText_IsGenerated(textpage.raw, space) != 1:
+            continue
+        a, b = (
+            positions.get(cast(pdfium_c.FPDFText_GetTextObject(textpage.raw, j), c_void_p).value)
+            for j in (before, after)
+        )
+        if a is None or b is None or b <= a + 1:
+            continue
+        # Font slant can change the reported angle even on horizontal lines.
+        x0, y0, x1, y1 = c_double(), c_double(), c_double(), c_double()
+        if not pdfium_c.FPDFText_GetCharOrigin(textpage.raw, before, x0, y0):
+            continue
+        if not pdfium_c.FPDFText_GetCharOrigin(textpage.raw, after, x1, y1):
+            continue
+        if x0.value >= x1.value or y0.value != y1.value:
+            continue
+        font_size = chars.fonts[chars.font_ids[i - 1]]["size"]
+        if _cluster_reaches_next(objects[a:b], objects[b], chars.text[i + 1], font_size):
+            keep[i] = False
+
+    return chars if keep.all() else chars.select(keep)
+
+
 # Word boundaries occur after these chars (linebreak, space, hyphen marker)
 _WORD_BREAK_CODES = np.array([2, 10, 32], dtype=np.uint32)
 
@@ -218,14 +326,4 @@ def deduplicate_chars(chars: PageChars) -> PageChars:
     if keep.all():
         return chars
 
-    char_keep = np.repeat(keep, word_ends - word_starts)
-    codes_kept = codes[char_keep]
-    return PageChars(
-        "".join(map(chr, codes_kept.tolist())),
-        codes_kept,
-        rotations[char_keep],
-        boxes[char_keep],
-        font_ids[char_keep],
-        chars.fonts,
-        chars.char_indices[char_keep],
-    )
+    return chars.select(np.repeat(keep, word_ends - word_starts))
