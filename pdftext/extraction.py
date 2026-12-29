@@ -35,9 +35,10 @@ def _load_pdf(pdf, flatten_pdf, password=None):
     return pdf
 
 
-def _get_page_range(page_range, flatten_pdf=False, quote_loosebox=True, need_chars=True) -> Pages:
+def _get_page_range(page_range, flatten_pdf=False, quote_loosebox=True, need_chars=True, scaled_font_sizes=False) -> Pages:
     # need_chars=False also avoids pickling char-level data back to the parent
-    return get_pages(pdf_doc, page_range, flatten_pdf, quote_loosebox, need_chars=need_chars)
+    return get_pages(pdf_doc, page_range, flatten_pdf, quote_loosebox,
+                     need_chars=need_chars, scaled_font_sizes=scaled_font_sizes)
 
 
 def worker_shutdown(pdf_doc):
@@ -64,7 +65,8 @@ def _validate_page_range(page_range, doc_len):
         )
 
 
-def _get_pages(pdf_path, page_range=None, flatten_pdf=False, quote_loosebox=True, workers=None, password=None, need_chars=True) -> Pages:
+def _get_pages(pdf_path, page_range=None, flatten_pdf=False, quote_loosebox=True, workers=None, password=None,
+               need_chars=True, scaled_font_sizes=False) -> Pages:
     pdf_doc = _load_pdf(pdf_path, flatten_pdf, password=password)
     try:
         doc_len = len(pdf_doc)
@@ -80,7 +82,8 @@ def _get_pages(pdf_path, page_range=None, flatten_pdf=False, quote_loosebox=True
                 workers = None
 
         if workers is None or workers <= 1:
-            return get_pages(pdf_doc, page_range, flatten_pdf, quote_loosebox, need_chars=need_chars)
+            return get_pages(pdf_doc, page_range, flatten_pdf, quote_loosebox,
+                             need_chars=need_chars, scaled_font_sizes=scaled_font_sizes)
     finally:
         pdf_doc.close()
 
@@ -93,7 +96,8 @@ def _get_pages(pdf_path, page_range=None, flatten_pdf=False, quote_loosebox=True
 
     with ProcessPoolExecutor(max_workers=workers, initializer=worker_init, initargs=(pdf_path, flatten_pdf, password)) as executor:
         try:
-            pages = list(executor.map(_get_page_range, page_range_chunks, repeat(flatten_pdf), repeat(quote_loosebox), repeat(need_chars)))
+            pages = list(executor.map(_get_page_range, page_range_chunks, repeat(flatten_pdf),
+                                      repeat(quote_loosebox), repeat(need_chars), repeat(scaled_font_sizes)))
         except BrokenProcessPool as e:
             raise RuntimeError(
                 f"A worker process died while extracting {pdf_path}; "
@@ -136,12 +140,15 @@ def dictionary_output(
         quote_loosebox=True,
         disable_links=False,
         workers=None,
-        password=None
+        password=None,
+        scaled_font_sizes=False,
 ) -> Pages:
     # Links rebuild spans from char-level data, so chars must survive the
     # worker round-trip unless the caller disabled links and dropped chars
     need_chars = keep_chars or not disable_links
-    pages: Pages = _get_pages(pdf_path, page_range, workers=workers, flatten_pdf=flatten_pdf, quote_loosebox=quote_loosebox, password=password, need_chars=need_chars)
+    pages: Pages = _get_pages(pdf_path, page_range, workers=workers, flatten_pdf=flatten_pdf,
+                              quote_loosebox=quote_loosebox, password=password, need_chars=need_chars,
+                              scaled_font_sizes=scaled_font_sizes)
 
     if not disable_links:
         pdf = _load_pdf(pdf_path, False, password=password)
