@@ -186,7 +186,7 @@ def _actual_text_mark(obj):
     return None
 
 
-def _cluster_reaches_next(cluster, following, next_char, font_size):
+def _cluster_reaches_next(cluster, following, next_char, em_width):
     mark = _actual_text_mark(cluster[0])
     if mark is None:
         return False
@@ -223,7 +223,7 @@ def _cluster_reaches_next(cluster, following, next_char, font_size):
         return False
     # Keep word gaps expressed by positioning alone. Allow a small side
     # bearing (up to a thin space) between the ink of contiguous glyphs.
-    return left.value - x1 <= font_size / 6
+    return left.value - x1 <= em_width / 5
 
 
 def remove_indic_cluster_spaces(textpage: pdfium.PdfTextPage, chars: PageChars) -> PageChars:
@@ -246,6 +246,7 @@ def remove_indic_cluster_spaces(textpage: pdfium.PdfTextPage, chars: PageChars) 
     objects = [pdfium_c.FPDFPage_GetObject(page, i) for i in range(pdfium_c.FPDFPage_CountObjects(page))]
     positions = {cast(obj, c_void_p).value: i for i, obj in enumerate(objects) if obj}
     keep = np.ones(len(chars), dtype=bool)
+    matrix = pdfium_c.FS_MATRIX()
     for i in candidates:
         if any(unicodedata.category(chars.text[j])[0] not in "LM" for j in (i - 1, i + 1)):
             continue
@@ -266,8 +267,14 @@ def remove_indic_cluster_spaces(textpage: pdfium.PdfTextPage, chars: PageChars) 
             continue
         if x0.value >= x1.value or y0.value != y1.value:
             continue
-        font_size = chars.fonts[chars.font_ids[i - 1]]["size"]
-        if _cluster_reaches_next(objects[a:b], objects[b], chars.text[i + 1], font_size):
+        # Compare horizontal distances in page units. The nominal font size
+        # can be 1 even for large text drawn with a scaled text matrix.
+        if not pdfium_c.FPDFText_GetMatrix(textpage.raw, before, matrix):
+            continue
+        em_width = pdfium_c.FPDFText_GetFontSize(textpage.raw, before) * math.hypot(matrix.a, matrix.b)
+        if not 0 < em_width < math.inf:
+            continue
+        if _cluster_reaches_next(objects[a:b], objects[b], chars.text[i + 1], em_width):
             keep[i] = False
 
     return chars if keep.all() else chars.select(keep)

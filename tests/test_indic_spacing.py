@@ -4,7 +4,7 @@ import pytest
 from pdftext.extraction import dictionary_output, plain_text_output
 
 
-def _marked_pdf(left, right, separator="", matrix="1 0 0 1"):
+def _marked_pdf(left, right, separator="", matrix="1 0 0 1", font_size=12):
     # Like a Wikipedia export, paint two glyphs for one ActualText cluster.
     # Core fonts suffice: the text comes from the marked content.
     with pymupdf.open() as doc:
@@ -13,7 +13,7 @@ def _marked_pdf(left, right, separator="", matrix="1 0 0 1"):
         stream = doc.get_new_xref()
         doc.update_object(stream, "<<>>")
         doc.update_stream(stream, (
-            f"BT /helv 12 Tf {matrix} 20 100 Tm "
+            f"BT /helv {font_size} Tf {matrix} 20 100 Tm "
             f"/Span << /ActualText <FEFF{left.encode('utf-16-be').hex()}> >> BDC "
             f"(A) Tj (B) Tj EMC {separator} "
             f"/Span << /ActualText <FEFF{right.encode('utf-16-be').hex()}> >> BDC "
@@ -57,6 +57,16 @@ def test_keep_space_in_actual_text(left, right):
 def test_slanted_type_on_horizontal_baseline():
     pdf = _marked_pdf("जि", "सका", matrix="1 0 0.25 1")
     assert plain_text_output(pdf, workers=1) == "जिसका"
+
+
+def test_cluster_gap_scales_with_the_text_matrix():
+    pdf = _marked_pdf("जि", "सका", matrix="12 0 0 12", font_size=1)
+    assert plain_text_output(pdf, workers=1) == "जिसका"
+
+
+def test_keep_word_gap_under_reduced_scale():
+    pdf = _marked_pdf("की", "बात", "22 0 Td", matrix="0.25 0 0 0.25")
+    assert plain_text_output(pdf, workers=1) == "की बात"
 
 
 @pytest.mark.parametrize("left,right", [("hi", "me"), ("की", "பா"), ("की", "१")])
