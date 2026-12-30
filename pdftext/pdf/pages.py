@@ -7,7 +7,7 @@ import unicodedata
 
 import pypdfium2 as pdfium
 
-from pdftext.pdf.chars import PageChars, get_chars, deduplicate_chars, remove_indic_cluster_spaces
+from pdftext.pdf.chars import PageChars, get_chars, deduplicate_chars
 from pdftext.pdf.utils import flatten
 from pdftext.schema import Bbox, Blocks, Line, Lines, Pages, Spans
 
@@ -376,8 +376,7 @@ def get_pages(
             except pdfium.PdfiumError:
                 pass
 
-            chars = get_chars(textpage, page_bbox, page_rotation, quote_loosebox)
-            chars = deduplicate_chars(remove_indic_cluster_spaces(textpage, chars))
+            chars = deduplicate_chars(get_chars(textpage, page_bbox, page_rotation, quote_loosebox))
             spans = get_spans(chars, superscript_height_threshold=superscript_height_threshold, line_distance_threshold=line_distance_threshold, need_chars=need_chars)
             lines = get_lines(spans)
             assign_scripts(lines, height_threshold=superscript_height_threshold, line_distance_threshold=line_distance_threshold)

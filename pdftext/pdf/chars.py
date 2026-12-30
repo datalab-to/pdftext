@@ -167,7 +167,7 @@ def get_chars(textpage: pdfium.PdfTextPage, page_bbox: list[float], page_rotatio
         x0, y0, x1, y1 = nx0, ny0, nx1, ny1
 
     codes_arr = np.fromiter(codes, np.uint32, n)
-    return PageChars(
+    chars = PageChars(
         "".join(map(chr, codes)),
         codes_arr,
         np.fromiter(rotations, np.float64, n),
@@ -176,6 +176,7 @@ def get_chars(textpage: pdfium.PdfTextPage, page_bbox: list[float], page_rotatio
         fonts,
         np.arange(n, dtype=np.int64),
     )
+    return _remove_indic_cluster_spaces(textpage, chars)
 
 
 def _actual_text_mark(obj):
@@ -226,7 +227,7 @@ def _cluster_reaches_next(cluster, following, next_char, em_width):
     return left.value - x1 <= em_width / 5
 
 
-def remove_indic_cluster_spaces(textpage: pdfium.PdfTextPage, chars: PageChars) -> PageChars:
+def _remove_indic_cluster_spaces(textpage: pdfium.PdfTextPage, chars: PageChars) -> PageChars:
     """PDFium assigns a split ActualText cluster to its first glyph object.
     It can then invent a space over the remaining glyphs of that cluster."""
     if len(chars) < 3 or chars.text.isascii():

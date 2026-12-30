@@ -1,7 +1,9 @@
 import pymupdf
+import pypdfium2 as pdfium
 import pytest
 
 from pdftext.extraction import dictionary_output, plain_text_output
+from pdftext.pdf.chars import get_chars
 
 
 def _marked_pdf(left, right, separator="", matrix="1 0 0 1", font_size=12):
@@ -27,6 +29,14 @@ def _marked_pdf(left, right, separator="", matrix="1 0 0 1", font_size=12):
 def test_no_generated_space_after_split_cluster(left, right):
     pdf = _marked_pdf(left, right)
     assert plain_text_output(pdf, workers=1) == left + right
+
+
+def test_get_chars_preserves_source_indices_when_removing_cluster_space():
+    with pdfium.PdfDocument(_marked_pdf("जि", "सका")) as doc:
+        page = doc.get_page(0)
+        chars = get_chars(page.get_textpage(), page.get_bbox(), page.get_rotation())
+        assert chars.text == "जिसका"
+        assert chars.char_indices.tolist() == [0, 1, 3, 4, 5]
 
 
 @pytest.mark.parametrize("disable_links", [False, True])
